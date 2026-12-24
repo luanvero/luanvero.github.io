@@ -1,0 +1,49 @@
+name: Publicar Oncología al Día
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'oncologia-al-dia.zip'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Validate and extract published content
+        run: |
+          python - <<'PY'
+          import pathlib, zipfile, xml.etree.ElementTree as ET
+          root = pathlib.Path('public')
+          root.mkdir()
+          with zipfile.ZipFile('oncologia-al-dia.zip') as z:
+              assert z.testzip() is None
+              for f in z.infolist():
+                  p = pathlib.PurePosixPath(f.filename)
+                  assert not p.is_absolute() and '..' not in p.parts
+                  assert (f.external_attr >> 16) & 0o170000 != 0o120000
+              z.extractall(root)
+          for n in ['index.html','robots.txt','sitemap.xml']:
+              assert (root/n).is_file(), n
+          sitemap = ET.parse(root/'sitemap.xml')
+          for loc in sitemap.findall('.//{*}loc'):
+              assert loc.text.startswith('https://luanvero.github.io'), loc.text
+          PY
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: public
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
