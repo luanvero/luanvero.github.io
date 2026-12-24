@@ -36,6 +36,13 @@ jobs:
               z.extractall(root)
           for n in ['index.html','robots.txt','sitemap.xml']:
               assert (root/n).is_file(), n
+          # Google Search Console ownership verification.
+          index = root/'index.html'
+          html = index.read_text(encoding='utf-8')
+          tag = '<meta name="google-site-verification" content="iVvcgTi68BDC8zdVMssxAkRUoSHjrqj-ex4s_eW1TuQ" />'
+          if tag not in html:
+              assert '</head>' in html
+              index.write_text(html.replace('</head>', tag+'</head>', 1), encoding='utf-8')
           sitemap = ET.parse(root/'sitemap.xml')
           for loc in sitemap.findall('.//{*}loc'):
               assert loc.text.startswith('https://luanvero.github.io'), loc.text
